@@ -1,20 +1,18 @@
 # capsule-emit-mesh
 
-> **Archived (2026-10-31).** Read-only. The Mesh plugin is
-> https://github.com/Mesh-LLM/capsules-plugin. The S08 liar demo scripts that
-> used to run from here moved to the Devcon 8 workshop materials
-> (`devcon8/s08-liar/`), which are not in this repository.
-
-> **Frozen: research + test harness. The Mesh-LLM plugin now lives at
-> https://github.com/Mesh-LLM/capsules**
+> **Frozen: research record and pre-release test harness. The Mesh-LLM plugin
+> now lives at https://github.com/Mesh-LLM/capsules-plugin**
 >
 > New plugin work, issues and releases go there. This repository stays as the
 > research record and as the plugin's manual pre-release gate: the test
 > harness, the four-machine runs and the adversarial suite are kept here and
-> run before a plugin release.
+> run before a plugin release. The S08 liar demo scripts that used to run from
+> here are no longer in this repository.
 
-> **Already running Mesh-LLM and just want to test this?** [QUICKSTART.md](QUICKSTART.md) —
-> `pip install`, then ask a node "what did you do?" and verify the answer offline.
+> **Running Mesh-LLM and want the plugin?** Follow the plugin's
+> [INSTALL.md](https://github.com/Mesh-LLM/capsules-plugin/blob/main/INSTALL.md).
+> To try this repository's research harness instead (from a clone of `main`;
+> it is not published as a package), see [QUICKSTART.md](QUICKSTART.md).
 
 Neutral accountability for [Mesh-LLM](https://github.com/Mesh-LLM/mesh-llm):
 emit signed, hash-chained **Agent Action Capsules** for every request a Mesh-LLM
@@ -45,8 +43,8 @@ model (step 1) alongside it.
 ## Install
 
 The Mesh-LLM plugin is released from
-[Mesh-LLM/capsules](https://github.com/Mesh-LLM/capsules);
-follow its [INSTALL.md](https://github.com/Mesh-LLM/capsules/blob/main/INSTALL.md)
+[Mesh-LLM/capsules-plugin](https://github.com/Mesh-LLM/capsules-plugin);
+follow its [INSTALL.md](https://github.com/Mesh-LLM/capsules-plugin/blob/main/INSTALL.md)
 to download a release package for your platform, check it, and install it with
 `mesh-llm plugins install --archive`.
 
