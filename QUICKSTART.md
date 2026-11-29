@@ -1,9 +1,9 @@
 # QUICKSTART — you have Mesh-LLM, now what?
 
 > **Frozen: research + test harness. The Mesh-LLM plugin now lives at
-> https://github.com/Mesh-LLM/capsules** — to install the plugin
+> https://github.com/Mesh-LLM/capsules-plugin** — to install the plugin
 > on a node, follow its
-> [INSTALL.md](https://github.com/Mesh-LLM/capsules/blob/main/INSTALL.md).
+> [INSTALL.md](https://github.com/Mesh-LLM/capsules-plugin/blob/main/INSTALL.md).
 > The walkthrough below exercises this repository's research code and test harness.
 
 Four independent things you can test today, in order of effort:
@@ -22,11 +22,11 @@ This is a walkthrough, not a spec. For what each piece actually proves (and does
 
 ## Install
 
-From a checkout of this branch (this is a held PR, not yet on PyPI):
+From a clone of `main` (this research code is not published as a package):
 
 ```
 git clone https://github.com/action-state-group/capsule-emit-mesh.git
-cd capsule-emit-mesh && git checkout ask-verify-quickstart
+cd capsule-emit-mesh
 pip install .          # or: pipx install .
 ```
 
