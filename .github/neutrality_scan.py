@@ -27,20 +27,27 @@ own name or any parent directory is a symbolic link, or that resolves outside
 the root, is skipped and never opened. The root is untrusted content on a fork
 run, and a link could otherwise point the scanner at a file outside it.
 
-Output redaction: matched terms are NOT printed unless ``NEUTRALITY_REVEAL`` is
-set to a truthy value. Without it, a failing run prints one constant verdict:
-no term, path, line or count. Set it only on trusted runs (same-repo events);
-leaving it unset on runs reachable from a fork is what stops the reserved list
-leaking through the build log.
+Output redaction: matched terms are printed only when ``NEUTRALITY_REVEAL`` is
+set to a truthy value (``1``, ``true``, ``yes``, ``on``). Otherwise, ``false``
+included, a failing run prints one constant verdict: no term, path, line or
+count. Opt in on a local run only. CI never does: the workflow pins it to
+``"false"`` on every event, because the Actions log is public and GitHub masks
+only the whole ``NEUTRALITY_TERMS`` value, not each term this script parses out
+of it; and on a GitHub Actions runner the opt-in is ignored altogether. For
+the detail behind a red CI run, run the scanner locally with
+``NEUTRALITY_REVEAL=1`` and the term list in ``NEUTRALITY_TERMS``, in CI's
+layout: for a pull request, the PR's base commit's scanner over the PR head
+checked out separately; for a push or dispatch run, the triggering commit's
+own scanner over itself. Never run a PR checkout's own scanner with a real
+term list (the workflow header has the steps).
 
 Usage: python .github/neutrality_scan.py [ROOT=.]
        python .github/neutrality_scan.py --self-test
-Exit 0 = clean; 1 = reserved vocabulary found (file:line only on a trusted run); 2 = misconfig.
+Exit 0 = clean; 1 = reserved vocabulary found (file:line only with
+NEUTRALITY_REVEAL truthy, on a local run); 2 = misconfig.
 """
 from __future__ import annotations
 
-import contextlib
-import io
 import json
 import os
 import re
@@ -54,6 +61,20 @@ SCAN_SUFFIXES = (
     ".html", ".py", ".go", ".rs", ".md", ".rst", ".txt", ".xml", ".toml",
     ".cfg", ".yml", ".yaml", ".json",
 )
+
+#: The whole output of a failing scan without the reveal opt-in, which is every
+#: CI run. It is constant so the public log carries nothing that varies with the
+#: scanned content.
+CI_VERDICT = (
+    "neutrality: content check failed. Details are withheld in CI; run "
+    ".github/neutrality_scan.py locally with NEUTRALITY_REVEAL=1 and the term "
+    "list in NEUTRALITY_TERMS to see them (for a pull request, the base "
+    "commit's scanner over the PR head; see the neutrality workflow header)."
+)
+
+#: The workflow that runs this scanner in CI, checked by the self-test. In CI
+#: the self-test runs from the base checkout, so it checks base's workflow.
+WORKFLOW_PATH = Path(__file__).resolve().parent / "workflows" / "neutrality.yml"
 
 
 def _load_config() -> tuple[re.Pattern[str], tuple[str, ...]]:
@@ -215,12 +236,20 @@ def _reveal_matches() -> bool:
     reports a verdict to an untrusted contributor, and is visible to a human each
     time.
 
-    This environment variable is the second guard, behind the workflow's first
-    step, which refuses fork pull requests before anything is checked out. The
-    workflow grants the opt-in only when the run is not ``pull_request`` or the
-    head repository equals the base. It reads as a convenience toggle but
-    controls what a public log discloses.
+    The same holds for a trusted run (push, workflow_dispatch, a same-repository
+    pull request): its Actions log is public too, so CI never opts in. The
+    workflow pins ``NEUTRALITY_REVEAL`` to ``"false"`` on every event, and the
+    self-test checks that pin. As a second guard, the opt-in is ignored on any
+    GitHub Actions runner (``GITHUB_ACTIONS=true``, which the runner always
+    sets), so a later pull request that accidentally drops the pin still runs
+    this trusted base scanner with redacted output. The only intended opt-in is
+    a maintainer's local run, with the term list supplied locally.
+
+    These two checks are the security boundary for the log. The variable reads
+    as a convenience toggle and is not one.
     """
+    if os.environ.get("GITHUB_ACTIONS", "").strip().lower() == "true":
+        return False
     return os.environ.get("NEUTRALITY_REVEAL", "").strip().lower() in (
         "1", "true", "yes", "on",
     )
@@ -258,6 +287,90 @@ def scan(
                     f"{rel}:{i}: {n} reserved term{'' if n == 1 else 's'} (redacted)"
                 )
     return offenders
+
+
+#: The workflow `run:` line that runs this scanner over content: the
+#: interpreter, this script (CI runs base's copy, ``base/.github/...``) and the
+#: step's scan root, nothing else.
+_SCAN_RUN_RE = re.compile(
+    r'\s*run:\s*python3?\s+(?:base/)?\.github/neutrality_scan\.py\s+"\$SCAN_ROOT"\s*(?:#.*)?$'
+)
+#: The self-test invocation, the only other line allowed to name the scanner.
+_SELF_TEST_RUN_RE = re.compile(
+    r"\s*run:\s*python3?\s+(?:base/)?\.github/neutrality_scan\.py\s+--self-test\s*(?:#.*)?$"
+)
+
+
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip())
+
+
+def _is_code(line: str) -> bool:
+    return bool(line.strip()) and not line.lstrip().startswith("#")
+
+
+def _check_workflow_reveal_pin(workflow: Path) -> list[str]:
+    """Problems with the reveal pin in *workflow*; empty when it is correct.
+
+    Correct means: ``NEUTRALITY_REVEAL`` appears exactly once in the file as a
+    key, with the literal value ``"false"``, in the block ``env:`` mapping of
+    the one step whose ``run:`` invokes this scanner over content. A line scan
+    rather than a YAML parse, since the CI job installs no YAML library;
+    requiring the key inside that step's block ``env:`` keeps a pin under
+    another step, the job or the workflow from passing.
+    """
+    try:
+        lines = workflow.read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        return [f"workflow-pin check: cannot read {workflow}: {exc}"]
+    # Every non-comment mention counts (a quoted key, an inline mapping, a
+    # shell assignment in a run: line), so any second way to set it fails.
+    mentions = [i for i, line in enumerate(lines)
+                if _is_code(line) and "NEUTRALITY_REVEAL" in line]
+    if len(mentions) != 1:
+        return [(f"workflow-pin check: expected NEUTRALITY_REVEAL exactly once in "
+                 f"{workflow.name}, found {len(mentions)}")]
+    idx = mentions[0]
+    if not re.match(r"\s*NEUTRALITY_REVEAL\s*:", lines[idx]):
+        return ["workflow-pin check: NEUTRALITY_REVEAL is not a plain env key"]
+    key_indent = _indent(lines[idx])
+    value = lines[idx].split(":", 1)[1].split(" #", 1)[0].strip()
+    if value != '"false"':
+        return [(f"workflow-pin check: NEUTRALITY_REVEAL must be the literal "
+                 f'"false", found {value!r}')]
+    # Walk up to the owning mapping: the nearest shallower line must be a block
+    # `env:`, and the nearest line above that, shallower or opening a list item,
+    # must open the step that holds it.
+    env_idx = next((j for j in range(idx - 1, -1, -1)
+                    if _is_code(lines[j]) and _indent(lines[j]) < key_indent), None)
+    if env_idx is None or lines[env_idx].strip() != "env:":
+        return ["workflow-pin check: NEUTRALITY_REVEAL is not under a block env: mapping"]
+    env_indent = _indent(lines[env_idx])
+    step_idx = next((j for j in range(env_idx - 1, -1, -1) if _is_code(lines[j])
+                     and (_indent(lines[j]) < env_indent
+                          or lines[j].lstrip().startswith("- "))), None)
+    step_end = next((j for j in range(env_idx + 1, len(lines))
+                     if _is_code(lines[j]) and _indent(lines[j]) < env_indent), len(lines))
+    # The scan is the one `run:` that invokes this scanner on content (not its
+    # self-test); it must sit in the same step as the pin.
+    # Fail closed on anything unrecognized: every non-comment line naming the
+    # scanner must be either the self-test run or the one scan run, and the scan
+    # run must be a direct key of the pinned step (a sibling of its env:), not
+    # text inside a block scalar.
+    scan_runs = [j for j, line in enumerate(lines) if _SCAN_RUN_RE.match(line)]
+    others = [j for j, line in enumerate(lines)
+              if _is_code(line) and "neutrality_scan" in line
+              and j not in scan_runs and not _SELF_TEST_RUN_RE.match(line)]
+    if len(scan_runs) != 1 or others:
+        return [(f"workflow-pin check: expected exactly one direct scan run: and no "
+                 f"other use of the scanner, found {len(scan_runs)} scan line(s) and "
+                 f"{len(others)} other line(s)")]
+    if not (step_idx is not None and lines[step_idx].lstrip().startswith("- ")
+            and step_idx < scan_runs[0] < step_end
+            and _indent(lines[scan_runs[0]]) == env_indent):
+        return [("workflow-pin check: NEUTRALITY_REVEAL is not in the env: of the "
+                 "step that runs the scan")]
+    return []
 
 
 def _run_self_tests() -> None:
@@ -378,84 +491,161 @@ def _run_self_tests() -> None:
     # Default must be redacted: an unset NEUTRALITY_REVEAL is the untrusted
     # case, and this is the assertion that keeps redaction opt-in rather than
     # opt-out if the env plumbing is ever changed.
-    for value, expected in (("", False), ("0", False), ("no", False),
-                            ("1", True), ("true", True), ("YES", True)):
+    # On a GitHub Actions runner no value opts in.
+    for actions, value, expected in (
+        (None, "", False), (None, "0", False), (None, "no", False),
+        (None, "false", False),
+        (None, "1", True), (None, "true", True), (None, "YES", True),
+        ("true", "1", False), ("true", "true", False), ("false", "1", True),
+    ):
         prior = os.environ.get("NEUTRALITY_REVEAL")
+        prior_actions = os.environ.get("GITHUB_ACTIONS")
         try:
-            if value:
-                os.environ["NEUTRALITY_REVEAL"] = value
-            else:
-                os.environ.pop("NEUTRALITY_REVEAL", None)
+            for var, val in (("NEUTRALITY_REVEAL", value), ("GITHUB_ACTIONS", actions)):
+                if val:
+                    os.environ[var] = val
+                else:
+                    os.environ.pop(var, None)
             if _reveal_matches() is not expected:
                 errors.append(
-                    f"reveal-env test failed: NEUTRALITY_REVEAL={value!r} "
-                    f"should be {expected}"
+                    f"reveal-env test failed: NEUTRALITY_REVEAL={value!r} with "
+                    f"GITHUB_ACTIONS={actions!r} should be {expected}"
                 )
         finally:
-            if prior is None:
-                os.environ.pop("NEUTRALITY_REVEAL", None)
-            else:
-                os.environ["NEUTRALITY_REVEAL"] = prior
+            for var, val in (("NEUTRALITY_REVEAL", prior), ("GITHUB_ACTIONS", prior_actions)):
+                if val is None:
+                    os.environ.pop(var, None)
+                else:
+                    os.environ[var] = val
 
-    # Untrusted output carries NOTHING that varies with the input. Redacting the
-    # term is not enough: path:line on a fork run describes the submitter's own
-    # content, so one candidate per line turns the log into a per-line oracle.
-    # This asserts the whole-run output, not scan()'s return value, because main()
-    # is what the log actually sees.
-    with tempfile.TemporaryDirectory() as td:
-        troot = Path(td)
-        (troot / "secretfile.md").write_text(
-            f"clean line\n{secret_term} here\nclean\n", encoding="utf-8"
-        )
-        prior = os.environ.get("NEUTRALITY_REVEAL")
-        prior_terms = os.environ.get("NEUTRALITY_TERMS")
-        try:
-            os.environ.pop("NEUTRALITY_REVEAL", None)
-            os.environ["NEUTRALITY_TERMS"] = json.dumps({"substring": [secret_term]})
-            buf = io.StringIO()
-            with contextlib.redirect_stdout(buf):
-                rc = main([str(troot)])
-            out_a = buf.getvalue()
-            if rc != 1:
-                errors.append(f"untrusted-output test: expected exit 1, got {rc}")
-
-            # The invariant, asserted directly: untrusted output is CONSTANT.
-            # A second tree differing in filename, line number, hit count and
-            # which term fired must produce byte-identical output. This catches
-            # leaks nobody thought to enumerate, which a list of forbidden
-            # substrings cannot.
-            (troot / "z.md").unlink(missing_ok=True)
+    # CI output carries NOTHING that varies with the input. Redacting the term
+    # is not enough: path:line describes the scanned content, so one candidate
+    # per line turns the log into a per-line oracle. This asserts the whole-run
+    # output (stdout and stderr), not scan()'s return value, because the process
+    # output is what the log actually sees. It covers both forms without the
+    # opt-in: the variable unset, and the literal "false" the workflow sets on
+    # every CI run. The scanner runs as a child process, as in CI, so a write
+    # that bypasses sys.stdout or sys.stderr (to the file descriptor, or from a
+    # subprocess) is caught as well.
+    # A third case: the opt-in set on a GitHub Actions runner, as when a later
+    # pull request drops the workflow pin, must print the same verdict.
+    for reveal_env, actions in ((None, None), ("false", None), ("1", "true")):
+        label = "unset" if reveal_env is None else repr(reveal_env)
+        if actions:
+            label += " on a GitHub Actions runner"
+        with tempfile.TemporaryDirectory() as td:
+            troot = Path(td) / "first"
+            troot.mkdir()
+            (troot / "secretfile.md").write_text(
+                f"clean line\n{secret_term} here\nclean\n", encoding="utf-8"
+            )
+            # A second tree differing in filename, line number and hit count
+            # must produce byte-identical output. This catches leaks nobody
+            # thought to enumerate, which a list of forbidden substrings cannot.
             other = Path(td) / "second"
             other.mkdir()
             (other / "wholly-different-name.md").write_text(
                 f"{secret_term}\n{secret_term} and {secret_term}\n",
                 encoding="utf-8",
             )
-            buf_b = io.StringIO()
-            with contextlib.redirect_stdout(buf_b):
-                rc_b = main([str(other)])
-            out_b = buf_b.getvalue()
-            if rc_b != 1:
-                errors.append(f"untrusted-output test: expected exit 1, got {rc_b}")
-            if out_a != out_b:
-                errors.append(
-                    "untrusted-output test failed: output varies with input — "
-                    f"{out_a!r} vs {out_b!r}"
+            env = {k: v for k, v in os.environ.items()
+                   if k not in ("NEUTRALITY_REVEAL", "GITHUB_ACTIONS")}
+            env["NEUTRALITY_TERMS"] = json.dumps({"substring": [secret_term]})
+            if reveal_env is not None:
+                env["NEUTRALITY_REVEAL"] = reveal_env
+            if actions is not None:
+                env["GITHUB_ACTIONS"] = actions
+            for tree in (troot, other):
+                r = subprocess.run(
+                    [sys.executable, "-I", str(Path(__file__).resolve()), str(tree)],
+                    env=env, capture_output=True, text=True, check=False,
                 )
-            if "withheld" not in out_a:
-                errors.append(
-                    f"untrusted-output test failed: expected the withheld-details "
-                    f"verdict, got {out_a!r}"
-                )
-        finally:
-            if prior is None:
-                os.environ.pop("NEUTRALITY_REVEAL", None)
-            else:
-                os.environ["NEUTRALITY_REVEAL"] = prior
-            if prior_terms is None:
-                os.environ.pop("NEUTRALITY_TERMS", None)
-            else:
-                os.environ["NEUTRALITY_TERMS"] = prior_terms
+                where = f"CI-output test (NEUTRALITY_REVEAL {label}, {tree.name})"
+                if r.returncode != 1:
+                    errors.append(f"{where}: expected exit 1, got {r.returncode}")
+                if r.stdout != CI_VERDICT + "\n":
+                    errors.append(
+                        f"{where}: stdout must be exactly the constant verdict, "
+                        f"got {r.stdout!r}"
+                    )
+                if r.stderr:
+                    errors.append(f"{where}: stderr must be empty, got {r.stderr!r}")
+    if secret_term in CI_VERDICT.lower():
+        errors.append("CI-output test failed: the verdict itself names the stand-in term")
+
+    # The CI decision lives in the workflow: the scan step must pin the opt-in
+    # to the literal "false" on every event, never compute it.
+    errors.extend(_check_workflow_reveal_pin(WORKFLOW_PATH))
+    good = (
+        "jobs:\n  neutrality:\n    steps:\n"
+        "      - name: Neutrality scanner self-test\n"
+        "        run: python base/.github/neutrality_scan.py --self-test\n"
+        "      - name: Reserved-vocabulary neutrality scan (term list from secret)\n"
+        "        env:\n"
+        "          SCAN_ROOT: pr\n"
+        "          # a comment between keys\n"
+        "          NEUTRALITY_REVEAL: \"false\"\n"
+        "        # a comment before run\n"
+        "        run: python base/.github/neutrality_scan.py \"$SCAN_ROOT\"\n"
+    )
+    pin = '          NEUTRALITY_REVEAL: "false"\n'
+    unpinned = good.replace(pin, "")
+    for name, text, should_pass in (
+        ("base/ invocation", good, True),
+        ("plain .github/ invocation", good.replace("base/.github/", ".github/"), True),
+        ("computed expression",
+         good.replace('"false"', "${{ github.event_name != 'pull_request' }}"), False),
+        ("literal true", good.replace('"false"', '"true"'), False),
+        ("unquoted false", good.replace('"false"', "false"), False),
+        ("key missing", unpinned, False),
+        ("pin at workflow level only", 'env:\n  NEUTRALITY_REVEAL: "false"\n' + unpinned, False),
+        ("pin at job level only",
+         unpinned.replace("    steps:\n", '    env:\n      NEUTRALITY_REVEAL: "false"\n    steps:\n'),
+         False),
+        ("duplicate on another step",
+         good + '      - name: Other\n        env:\n          NEUTRALITY_REVEAL: "1"\n'
+                '        run: echo hi\n', False),
+        ("duplicate false on the same step", good.replace(pin, pin + pin), False),
+        ("pin only on the self-test step",
+         unpinned.replace("      - name: Neutrality scanner self-test\n",
+                          "      - name: Neutrality scanner self-test\n        env:\n" + pin),
+         False),
+        ("pin on a step that only mentions the scanner, scan elsewhere",
+         good.replace('python base/.github/neutrality_scan.py "$SCAN_ROOT"',
+                      'echo "see python base/.github/neutrality_scan.py"')
+         + "      - name: Scan\n        run: python base/.github/neutrality_scan.py pr\n",
+         False),
+        ("quoted second key on another step",
+         good + '      - name: Other\n        env:\n          "NEUTRALITY_REVEAL": "1"\n'
+                '        run: echo hi\n', False),
+        ("shell assignment on another step",
+         good + "      - name: Other\n        run: NEUTRALITY_REVEAL=1 echo hi\n", False),
+        ("scan of a .py.bak copy",
+         good.replace('neutrality_scan.py \"$SCAN_ROOT\"', 'neutrality_scan.py.bak \"$SCAN_ROOT\"'),
+         False),
+        ("scan run only as text inside a block scalar of the pinned step",
+         good.replace('        run: python base/.github/neutrality_scan.py "$SCAN_ROOT"\n',
+                      '        run: |\n          echo start\n'
+                      '          run: python base/.github/neutrality_scan.py "$SCAN_ROOT"\n'),
+         False),
+        ("real scan in another step's block scalar",
+         good + '      - name: Scan\n        run: |\n'
+                '          python base/.github/neutrality_scan.py pr\n', False),
+        ("scan run without its scan root",
+         good.replace(' \"$SCAN_ROOT\"\n', "\n"), False),
+        ("two scan steps",
+         good + '      - name: Scan again\n        run: python base/.github/neutrality_scan.py "$SCAN_ROOT"\n',
+         False),
+    ):
+        with tempfile.TemporaryDirectory() as td:
+            wf = Path(td) / "neutrality.yml"
+            wf.write_text(text, encoding="utf-8")
+            problems = _check_workflow_reveal_pin(wf)
+        if bool(problems) == should_pass:
+            errors.append(
+                f"workflow-pin checker test failed ({name}): "
+                f"expected {'pass' if should_pass else 'fail'}, got {problems!r}"
+            )
 
     # Links are never followed: a link to a file outside the root, a linked
     # directory, and a real directory reached through a linked parent are all
@@ -532,7 +722,7 @@ def _run_self_tests() -> None:
             print(f"  {e}")
         raise SystemExit(1)
 
-    print("neutrality self-test: OK (span-based allow-phrase exemption; no links followed; every tracked name scanned; redacted by default)")
+    print("neutrality self-test: OK (span-based allow-phrase exemption; no links followed; every tracked name scanned; redacted by default; CI output constant with NEUTRALITY_REVEAL unset or \"false\" and on an Actions runner; workflow pins \"false\" on the scan step)")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -547,12 +737,9 @@ def main(argv: list[str] | None = None) -> int:
     offenders = scan(root, pattern, allow)
     if offenders:
         if not _reveal_matches():
-            # Untrusted run: verdict only. The location count is the same oracle
+            # Every CI run: verdict only. The location count is the same oracle
             # at lower resolution, so it is withheld too.
-            print(
-                "neutrality: content check failed. Details are withheld on fork "
-                "runs; a maintainer can re-run this gate on a trusted event."
-            )
+            print(CI_VERDICT)
             return 1
         # "location(s)", not "hit(s)": a redacted entry collapses every hit on a
         # line into one entry carrying its own count, so entry count == hit
