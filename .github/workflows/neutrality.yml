@@ -53,13 +53,12 @@
 # red run. For a pull request, check out the PR's BASE sha (the trusted
 # scanner) and, in ./pr inside it, the PR's HEAD sha as a read-only scan
 # target, and set ROOT=pr; for a push or workflow_dispatch run, check out the
-# sha that triggered it and set ROOT=. (its own scanner over itself). Then,
-# from the scanner checkout's root, enter the term list without echo so it
-# stays out of shell history and reaches only the scanner process:
+# sha that triggered it and set ROOT=. (its own scanner over itself). Keep the
+# term list JSON in a local file outside both checkouts (never paste it into a
+# shell: a multiline paste can land on the prompt and in history), and from the
+# scanner checkout's root pass it to the scanner process only:
 #
-#   read -rs NEUTRALITY_TERMS
-#   NEUTRALITY_TERMS="$NEUTRALITY_TERMS" NEUTRALITY_REVEAL=1 python .github/neutrality_scan.py "$ROOT"
-#   unset NEUTRALITY_TERMS
+#   NEUTRALITY_TERMS="$(cat /path/to/terms.json)" NEUTRALITY_REVEAL=1 python .github/neutrality_scan.py "$ROOT"
 #
 # Scanning head.sha (what the contributor actually wrote) rather than the merge
 # ref is deliberate: `main` is independently gated on push, so the merge result

@@ -289,11 +289,11 @@ def scan(
     return offenders
 
 
-#: A workflow `run:` line that runs this scanner over content: the interpreter
-#: first, then this script (CI runs base's copy, ``base/.github/...``), then
-#: anything but the self-test flag.
+#: The workflow `run:` line that runs this scanner over content: the
+#: interpreter, this script (CI runs base's copy, ``base/.github/...``) and the
+#: step's scan root, nothing else.
 _SCAN_RUN_RE = re.compile(
-    r"\s*run:\s*python3?\s+(?:base/)?\.github/neutrality_scan\.py(?=\s|$)(?![^#]*--self-test)"
+    r'\s*run:\s*python3?\s+(?:base/)?\.github/neutrality_scan\.py\s+"\$SCAN_ROOT"\s*(?:#.*)?$'
 )
 #: The self-test invocation, the only other line allowed to name the scanner.
 _SELF_TEST_RUN_RE = re.compile(
@@ -631,8 +631,10 @@ def _run_self_tests() -> None:
         ("real scan in another step's block scalar",
          good + '      - name: Scan\n        run: |\n'
                 '          python base/.github/neutrality_scan.py pr\n', False),
+        ("scan run without its scan root",
+         good.replace(' \"$SCAN_ROOT\"\n', "\n"), False),
         ("two scan steps",
-         good + "      - name: Scan again\n        run: python base/.github/neutrality_scan.py .\n",
+         good + '      - name: Scan again\n        run: python base/.github/neutrality_scan.py "$SCAN_ROOT"\n',
          False),
     ):
         with tempfile.TemporaryDirectory() as td:
