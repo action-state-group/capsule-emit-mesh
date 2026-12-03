@@ -200,9 +200,9 @@ def _reveal_matches() -> bool:
     Redaction is the DEFAULT, and the caller must opt in. The reserved list is
     withheld from this repository precisely so that it is not public; echoing a
     matched term back into a build log republishes the very thing the gate
-    exists to protect. A pull request scan is reachable from
-    a fork, so on an untrusted run an outsider could recover the list one term
-    at a time by submitting a wordlist and reading the output. Actions' log
+    exists to protect. The workflow never gives a fork the term list, but if
+    an untrusted run ever reached this scan, an outsider could recover the list
+    one term at a time by submitting a wordlist and reading the output. Actions' log
     masking does not help here: it masks the whole ``NEUTRALITY_TERMS`` JSON
     payload, not the individual terms this script parses out and re-emits.
 
@@ -215,10 +215,11 @@ def _reveal_matches() -> bool:
     reports a verdict to an untrusted contributor, and is visible to a human each
     time.
 
-    THIS ENVIRONMENT VARIABLE IS THE WHOLE SECURITY BOUNDARY. The workflow is the
-    only intended caller: it grants the opt-in only when the run is not
-    ``pull_request`` or the head repository equals the base. It reads as a
-    convenience toggle and is not one.
+    This environment variable is the second guard, behind the workflow's first
+    step, which refuses fork pull requests before anything is checked out. The
+    workflow grants the opt-in only when the run is not ``pull_request`` or the
+    head repository equals the base. It reads as a convenience toggle but
+    controls what a public log discloses.
     """
     return os.environ.get("NEUTRALITY_REVEAL", "").strip().lower() in (
         "1", "true", "yes", "on",

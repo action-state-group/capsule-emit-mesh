@@ -21,9 +21,12 @@
 # Actions policy."), and we chose to move the gate to `pull_request` rather
 # than allow the trigger. What that changes:
 #
-#   * A PR from a branch of this repository receives NEUTRALITY_TERMS and is
-#     scanned. A PR from a fork receives no secret, so the gate fails closed
-#     with one sentence (it never passes silently). A maintainer re-homes the
+#   * A started run for a PR from a branch of this repository receives
+#     NEUTRALITY_TERMS and is scanned (a Dependabot PR needs a Dependabot secret
+#     of the same name, else it fails closed on the missing-list sentence). A
+#     started run for a PR from a fork receives no secret, so the gate fails
+#     closed with one sentence (it never passes silently). A PR with merge
+#     conflicts, or a fork PR awaiting GitHub's run approval, starts no run. A maintainer re-homes the
 #     fork's change to a branch of this repository ONLY AFTER reading the diff,
 #     including anything under .github/ -- the re-homed PR runs its own copy of
 #     this workflow with the secret.
@@ -72,7 +75,7 @@ jobs:
           IS_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           if [ "$IS_FORK" = "true" ]; then
-            echo "::error::neutrality cannot run on a fork pull request without the term list; after reading the diff, a maintainer can re-home the change to a branch of this repository."
+            echo "::error::neutrality cannot run on a fork pull request without the term list; after reading the diff, including anything under .github/, a maintainer can re-home the change to a branch of this repository."
             exit 1
           fi
           if [ -z "$NEUTRALITY_TERMS" ]; then
