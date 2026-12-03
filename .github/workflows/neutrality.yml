@@ -71,7 +71,7 @@ jobs:
       # Fail closed, in one sentence, when the term list cannot be available.
       - name: Require the term list
         env:
-          NEUTRALITY_TERMS: ${{ secrets.NEUTRALITY_TERMS }}
+          NEUTRALITY_TERMS: ${{ secrets.NEUTRALITY_TERMS_UNSET_THROWAWAY }}
           IS_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           if [ "$IS_FORK" = "true" ]; then
@@ -112,7 +112,7 @@ jobs:
 
       - name: Reserved-vocabulary neutrality scan (term list from secret)
         env:
-          NEUTRALITY_TERMS: ${{ secrets.NEUTRALITY_TERMS }}
+          NEUTRALITY_TERMS: ${{ secrets.NEUTRALITY_TERMS_UNSET_THROWAWAY }}
           SCAN_ROOT: ${{ github.event_name == 'pull_request' && 'pr' || 'base' }}
           # Reveal the matched term only on trusted runs. After the first step
           # only same-repository PRs reach here; the expression stays as a
