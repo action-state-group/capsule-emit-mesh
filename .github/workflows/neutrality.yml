@@ -41,9 +41,25 @@
 #     accidental leaks by our own contributors, not hostile ones, and every
 #     change under .github/workflows/ is visible in review. A PR that changes
 #     this file or .github/neutrality_scan.py needs the reviewer to read it.
-#   * Matched terms are printed in the log only for same-repository PRs, push
-#     and workflow_dispatch runs (unchanged from before); the scanner redacts
-#     by default and NEUTRALITY_REVEAL is the sole opt-in.
+#
+# LOG REDACTION: the scan step pins NEUTRALITY_REVEAL to "false" on every
+# event (pull_request, push, workflow_dispatch), so a failing run prints one
+# constant verdict and never a matched term, path or line. The Actions log is
+# public, and GitHub masks only the whole NEUTRALITY_TERMS value, not each term
+# the scanner parses out of it. Never set the opt-in in a workflow; on a
+# GitHub Actions runner the scanner ignores it anyway. To see what matched, a
+# maintainer reproduces the run locally with the term list supplied locally, in
+# CI's layout so a PR's own scanner never sees the list. Take the SHAs from the
+# red run. For a pull request, check out the PR's BASE sha (the trusted
+# scanner) and, in ./pr inside it, the PR's HEAD sha as a read-only scan
+# target, and set ROOT=pr; for a push or workflow_dispatch run, check out the
+# sha that triggered it and set ROOT=. (its own scanner over itself). Then,
+# from the scanner checkout's root, enter the term list without echo so it
+# stays out of shell history and reaches only the scanner process:
+#
+#   read -rs NEUTRALITY_TERMS
+#   NEUTRALITY_TERMS="$NEUTRALITY_TERMS" NEUTRALITY_REVEAL=1 python .github/neutrality_scan.py "$ROOT"
+#   unset NEUTRALITY_TERMS
 #
 # Scanning head.sha (what the contributor actually wrote) rather than the merge
 # ref is deliberate: `main` is independently gated on push, so the merge result
@@ -114,10 +130,14 @@ jobs:
         env:
           NEUTRALITY_TERMS: ${{ secrets.NEUTRALITY_TERMS }}
           SCAN_ROOT: ${{ github.event_name == 'pull_request' && 'pr' || 'base' }}
-          # Reveal the matched term only on trusted runs. After the first step
-          # only same-repository PRs reach here; the expression stays as a
-          # second guard so a fork can never print terms.
-          NEUTRALITY_REVEAL: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+          # Never print matched terms in CI: this repository and its Actions logs
+          # are public, and GitHub masks only the whole NEUTRALITY_TERMS value,
+          # not each term the scanner parses out of it. So a hit yields one
+          # constant verdict on every run (push, workflow_dispatch, pull_request).
+          # For the detail, run the scanner locally as the header's LOG
+          # REDACTION paragraph says. The scanner's self-test checks that this
+          # stays the literal "false" on this step.
+          NEUTRALITY_REVEAL: "false"
         # The scanner enumerates via `git ls-files` with cwd=ROOT, so a separate
         # checkout directory works unmodified. Only base's copy of the script is
         # ever invoked.
