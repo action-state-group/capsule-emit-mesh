@@ -1,20 +1,17 @@
 # capsule-emit-mesh
 
-> **Archived (2026-10-31).** Read-only. The Mesh plugin is
-> https://github.com/Mesh-LLM/capsules-plugin. The S08 liar demo scripts that
-> used to run from here moved to the Devcon 8 workshop materials
-> (`devcon8/s08-liar/`), which are not in this repository.
-
-> **Frozen: research + test harness. The Mesh-LLM plugin now lives at
-> https://github.com/Mesh-LLM/capsules**
+> **This is a research record and test harness. The Mesh-LLM plugin is
+> developed and released at https://github.com/Mesh-LLM/capsules-plugin.**
 >
-> New plugin work, issues and releases go there. This repository stays as the
-> research record and as the plugin's manual pre-release gate: the test
-> harness, the four-machine runs and the adversarial suite are kept here and
-> run before a plugin release.
+> This repository is kept for reference. Its documents describe the research
+> code as it was when they were written, so what they say about Mesh-LLM or the
+> plugin may be out of date. The S08 liar demo scripts are in
+> [devcon-workshop](https://github.com/action-state-group/devcon-workshop/tree/main/demos/s08-liar).
 
-> **Already running Mesh-LLM and just want to test this?** [QUICKSTART.md](QUICKSTART.md) —
-> `pip install`, then ask a node "what did you do?" and verify the answer offline.
+> **Running Mesh-LLM and want the plugin?** Follow the plugin's
+> [INSTALL.md](https://github.com/Mesh-LLM/capsules-plugin/blob/main/INSTALL.md).
+> To try this repository's research harness instead (from a clone of `main`;
+> it is not published as a package), see [QUICKSTART.md](QUICKSTART.md).
 
 Neutral accountability for [Mesh-LLM](https://github.com/Mesh-LLM/mesh-llm):
 emit signed, hash-chained **Agent Action Capsules** for every request a Mesh-LLM
@@ -45,46 +42,16 @@ model (step 1) alongside it.
 ## Install
 
 The Mesh-LLM plugin is released from
-[Mesh-LLM/capsules](https://github.com/Mesh-LLM/capsules);
-follow its [INSTALL.md](https://github.com/Mesh-LLM/capsules/blob/main/INSTALL.md)
-to download a release package for your platform, check it, and install it with
-`mesh-llm plugins install --archive`.
+[Mesh-LLM/capsules-plugin](https://github.com/Mesh-LLM/capsules-plugin);
+follow its [INSTALL.md](https://github.com/Mesh-LLM/capsules-plugin/blob/main/INSTALL.md)
+for the install steps.
 
-It is the native Rust plugin (**Path 1** below): it registers as an
-`inference` provider, and every exchange it admits gets sealed into a signed,
-hash-chained Agent Action Capsule the moment the node serves it — no other
-setup. Check it's running with `mesh-llm plugins list`; the sealed ledger
-lands at `<plugin data dir>/ledger/capsules.jsonl` (`ADMISSION_POLICY_DATA_DIR`
-to change it — see "Path 1" below).
-
-**What leaves the machine by default: nothing.** Capsules are sealed and
-verified locally. The plugin's own checkpoint cadence — a local background
-clock that folds the ledger into a signed Merkle Mountain Range — is **on by
-default** (local only; set `ADMISSION_POLICY_CHECKPOINT_CADENCE=off` to opt
-out). The only thing that ever calls out to a witness is that cadence's
-witness registration, which stays **off by default**: it sends nothing unless
-you also set `ADMISSION_POLICY_CHECKPOINT_WITNESS_URLS`; empty/unset means
-self-checkpointed only, no network. See
-[`docs/CHECKPOINT-BY-DEFAULT.md`](docs/CHECKPOINT-BY-DEFAULT.md). Nothing is
-sent anywhere unless you set a witness URL yourself.
-
-**To turn the plugin off**, set `enabled = false` on its `[[plugin]]` entry in
-`mesh-llm`'s config and restart the node:
-
-```toml
-[[plugin]]
-name = "capsule-emit-mesh"
-enabled = false
-```
-
-The release workflow builds macOS/Apple Silicon (`aarch64-apple-darwin`) and
-Linux (`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`) assets; see
-[`.github/workflows/release.yml`](.github/workflows/release.yml) for the build
-matrix. The Python sidecar path below (**Path 2**) has no native binary and
-stays a `pip install` regardless of platform.
+What the plugin sends off the machine, where it keeps its ledger, how to turn
+it off and which platforms it supports are documented there, not here. The
+sections below describe the research code in this repository.
 
 Two integration paths ship here (see below): a **native Rust
-`admission-policy-plugin` + `capsule-producer`** on the serving path (primary —
+`admission-policy-plugin` + `capsule-producer`** on the serving path (primary research path —
 it seals the host's own `openai.exchange.v1` lifecycle event), and a **Python
 `capsule_sidecar.py` reverse-proxy** (a zero-core-change observer, still valid as
 an alternative). Published as `action-state-group/capsule-emit-mesh`. Everything
@@ -200,9 +167,10 @@ evidence; policy decides; nobody is the authority for the computation. Likewise 
 **record *shape* built and adversarially verified in this layer**, not yet wired
 to a real Mesh-LLM split. Mesh-LLM emits **no per-stage lifecycle events** — the
 plugin seals **one whole-exchange capsule, single-node** — and the real split
-path currently **crashes on the tail stage** (worker SIGSEGV in
-`graph_reserve`/`build_lora_mm`), filed as
-[Mesh-LLM/mesh-llm#1547](https://github.com/Mesh-LLM/mesh-llm/issues/1547). So:
+path crashed on the tail stage when this was written (worker SIGSEGV in
+`graph_reserve`/`build_lora_mm`), reported as
+[Mesh-LLM/mesh-llm#1547](https://github.com/Mesh-LLM/mesh-llm/issues/1547) and
+since fixed. So:
 per-stage attestation is real **as a shape + verifier**; wiring it needs
 per-stage lifecycle events — a small unlock, not a rewrite. Do **not** read this
 as "we have per-stage sealed records from real splits." We do not.
@@ -215,7 +183,10 @@ The receipt #1233 asks for is a digest-committed record of *what the node
 served*. There are two honest ways to observe a served exchange, and both ship
 here. They see different things, and that difference is the whole design choice.
 
-### Path 1 (primary) — native Rust `admission-policy-plugin` + `capsule-producer`
+### Path 1 (primary research path) — native Rust `admission-policy-plugin` + `capsule-producer`
+
+This is the research version of the plugin; the plugin to install is at
+[Mesh-LLM/capsules-plugin](https://github.com/Mesh-LLM/capsules-plugin).
 
 A real `mesh-llm-plugin` plugin on the serving path. It seals the host's own
 `openai.exchange.v1` lifecycle event and rides the #1437 lifecycle hooks, which
@@ -1028,7 +999,7 @@ docs/SUPPORTED-PORT-RERUN.md    the supported-port re-run findings (vs. the debu
 docs/ACCOUNTABILITY-PANES.md    the Accountability tab's three panes: promise line, source labels, per-cell wiring status
 docs/TWIN-REFEREE-SELECTION.md  independence-first select_twin/select_referee: the algorithm, config, and what it does not prove
 
-# Path 1 — native Rust plugin (primary)
+# Path 1 — native Rust plugin (primary research path)
 plugins/admission-policy/       mesh-llm-plugin: Envelope-wire admission + lifecycle-hook capsule emission
 plugins/admission-policy/src/checkpoint_cadence.rs   in-process checkpoint cadence, on by default (local only), see docs/CHECKPOINT-BY-DEFAULT.md
 plugins/capsule-producer/       Mesh-specific capsule members (x-mesh-poc-v1) + runtime/TEE attestation, on capsule-emit (crates.io)

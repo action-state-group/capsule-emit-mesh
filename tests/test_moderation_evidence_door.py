@@ -26,7 +26,9 @@ class FakeSigner:
         self._key = Ed25519PrivateKey.generate()
 
     def sign(self, body: bytes) -> tuple[str, str]:
-        return self._key.sign(body).hex(), "test-node-key"
+        # The key identifier must be the signer's own Ed25519 public key (64
+        # lowercase hex characters); agent-action-capsule 0.21+ refuses others.
+        return self._key.sign(body).hex(), _pubkey_hex(self._key)
 
 
 def _pubkey_hex(key: Ed25519PrivateKey) -> str:

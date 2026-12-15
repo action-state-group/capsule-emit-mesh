@@ -1,9 +1,9 @@
 # QUICKSTART — you have Mesh-LLM, now what?
 
-> **Frozen: research + test harness. The Mesh-LLM plugin now lives at
-> https://github.com/Mesh-LLM/capsules** — to install the plugin
-> on a node, follow its
-> [INSTALL.md](https://github.com/Mesh-LLM/capsules/blob/main/INSTALL.md).
+> **This is a research record and test harness. The Mesh-LLM plugin is
+> developed and released at https://github.com/Mesh-LLM/capsules-plugin.**
+> To install the plugin on a node, follow its
+> [INSTALL.md](https://github.com/Mesh-LLM/capsules-plugin/blob/main/INSTALL.md).
 > The walkthrough below exercises this repository's research code and test harness.
 
 Four independent things you can test today, in order of effort:
@@ -22,11 +22,11 @@ This is a walkthrough, not a spec. For what each piece actually proves (and does
 
 ## Install
 
-From a checkout of this branch (this is a held PR, not yet on PyPI):
+From a clone of `main` (this research code is not published as a package):
 
 ```
 git clone https://github.com/action-state-group/capsule-emit-mesh.git
-cd capsule-emit-mesh && git checkout ask-verify-quickstart
+cd capsule-emit-mesh
 pip install .          # or: pipx install .
 ```
 
@@ -112,6 +112,9 @@ identity binding, advertised-vs-served reconciliation, and witness checkpointing
 
 ### native-plugin
 
+This is the research version of the plugin; the plugin to install is at
+[Mesh-LLM/capsules-plugin](https://github.com/Mesh-LLM/capsules-plugin).
+
 Runs against upstream Mesh-LLM directly — #1437's plugin lifecycle hooks
 (`crates/mesh-llm-host-runtime/src/plugin/openai_exchange.rs`, the
 `mesh-native-serving-plugin-api`/`-host` crates) merged upstream.
@@ -123,9 +126,7 @@ for this base path. This is also the only path with the `self_measured` /
 (see [docs/REDTEAM-RUNG3.md](docs/REDTEAM-RUNG3.md)) — not available on the sidecar path, which
 is why `capsule-coordinator-verify`'s `runtime` grade above stays at "self-attested" today.
 
-**Cargo pin note:** `plugins/admission-policy/Cargo.toml` pins `mesh-llm-plugin = "0.75"`.
-Upstream's workspace is ahead of that on `main` (pre-release, unpublished), but the published
-crate on crates.io is still `0.75.0` — there is nothing newer to move to yet.
+**Cargo pin note:** `plugins/admission-policy/Cargo.toml` pins `mesh-llm-plugin = "0.76"`.
 
 ## 3. Ask a peer node for evidence, over the wire
 
