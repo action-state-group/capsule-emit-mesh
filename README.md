@@ -1,13 +1,13 @@
 # capsule-emit-mesh
 
-> **Frozen: research record and pre-release test harness. The Mesh-LLM plugin
-> now lives at https://github.com/Mesh-LLM/capsules-plugin**
+> **Research record and test harness, not run before releases. The Mesh-LLM
+> plugin lives at https://github.com/Mesh-LLM/capsules-plugin**
 >
-> New plugin work, issues and releases go there. This repository stays as the
-> research record and as the plugin's manual pre-release gate: the test
-> harness, the four-machine runs and the adversarial suite are kept here and
-> run before a plugin release. The S08 liar demo scripts that used to run from
-> here are no longer in this repository.
+> New plugin work, issues and releases go there. This repository keeps the
+> research record and the test harness for reference; the plugin's release
+> steps do not run it. The S08 liar demo scripts that used to run from here moved to the
+> Devcon 8 workshop materials (`devcon8/s08-liar/`), which are not in this
+> repository.
 
 > **Running Mesh-LLM and want the plugin?** Follow the plugin's
 > [INSTALL.md](https://github.com/Mesh-LLM/capsules-plugin/blob/main/INSTALL.md).

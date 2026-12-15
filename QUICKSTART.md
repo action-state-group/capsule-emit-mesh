@@ -1,7 +1,7 @@
 # QUICKSTART — you have Mesh-LLM, now what?
 
-> **Frozen: research + test harness. The Mesh-LLM plugin now lives at
-> https://github.com/Mesh-LLM/capsules-plugin** — to install the plugin
+> **Research record and test harness, not run before releases. The Mesh-LLM
+> plugin lives at https://github.com/Mesh-LLM/capsules-plugin** — to install the plugin
 > on a node, follow its
 > [INSTALL.md](https://github.com/Mesh-LLM/capsules-plugin/blob/main/INSTALL.md).
 > The walkthrough below exercises this repository's research code and test harness.
