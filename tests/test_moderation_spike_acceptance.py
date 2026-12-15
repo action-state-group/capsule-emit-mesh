@@ -51,9 +51,11 @@ class _NodeSigner:
     key_id)` contract `capsule_emit.signing`'s real signer offers, standing
     in for it so this test needs no on-disk key material."""
 
-    def __init__(self, key_id: str) -> None:
+    def __init__(self) -> None:
         self._key = Ed25519PrivateKey.generate()
-        self._key_id = key_id
+        # The key identifier must be the signer's own Ed25519 public key (64
+        # lowercase hex characters); agent-action-capsule 0.21+ refuses others.
+        self._key_id = _pubkey_hex(self._key)
 
     def sign(self, body: bytes) -> tuple[str, str]:
         return self._key.sign(body).hex(), self._key_id
@@ -149,7 +151,7 @@ def test_ten_decisions_two_twinned_one_human_refereed_one_appealed() -> None:
         assert result.ok, (capsule.get("capsule_id"), result.findings)
 
     # -- The redress door: appeal on twin #2's decision (the SUBJECT) -----
-    signer = _NodeSigner(key_id="node-c-key")
+    signer = _NodeSigner()
     appeal_body = redress_request_signing_body(twin2_digest, author_principal_ref)
     appeal_sig = author_key.sign(appeal_body).hex()
     appeal_req = RedressRequest(
