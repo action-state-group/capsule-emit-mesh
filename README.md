@@ -1,12 +1,11 @@
 # capsule-emit-mesh
 
-> **Research record and test harness, not run before releases. The Mesh-LLM
-> plugin lives at https://github.com/Mesh-LLM/capsules-plugin**
+> **Research record and test harness, not part of the plugin's release steps. The
+> Mesh-LLM plugin lives at https://github.com/Mesh-LLM/capsules-plugin**
 >
 > New plugin work, issues and releases go there. This repository keeps the
-> research record and the test harness for reference; the plugin's release
-> steps do not run it. The S08 liar demo scripts that used to run from here moved to the
-> Devcon 8 workshop materials (`devcon8/s08-liar/`), which are not in this
+> research record and the test harness for reference. The S08 liar demo
+> scripts that used to run from here moved to the Devcon 8 workshop materials (`devcon8/s08-liar/`), which are not in this
 > repository.
 
 > **Running Mesh-LLM and want the plugin?** Follow the plugin's
@@ -48,38 +47,9 @@ follow its [INSTALL.md](https://github.com/Mesh-LLM/capsules-plugin/blob/main/IN
 to download a release package for your platform, check it, and install it with
 `mesh-llm plugins install --archive`.
 
-It is the native Rust plugin (**Path 1** below): it registers as an
-`inference` provider, and every exchange it admits gets sealed into a signed,
-hash-chained Agent Action Capsule the moment the node serves it — no other
-setup. Check it's running with `mesh-llm plugins list`; the sealed ledger
-lands at `<plugin data dir>/ledger/capsules.jsonl` (`ADMISSION_POLICY_DATA_DIR`
-to change it — see "Path 1" below).
-
-**What leaves the machine by default: nothing.** Capsules are sealed and
-verified locally. The plugin's own checkpoint cadence — a local background
-clock that folds the ledger into a signed Merkle Mountain Range — is **on by
-default** (local only; set `ADMISSION_POLICY_CHECKPOINT_CADENCE=off` to opt
-out). The only thing that ever calls out to a witness is that cadence's
-witness registration, which stays **off by default**: it sends nothing unless
-you also set `ADMISSION_POLICY_CHECKPOINT_WITNESS_URLS`; empty/unset means
-self-checkpointed only, no network. See
-[`docs/CHECKPOINT-BY-DEFAULT.md`](docs/CHECKPOINT-BY-DEFAULT.md). Nothing is
-sent anywhere unless you set a witness URL yourself.
-
-**To turn the plugin off**, set `enabled = false` on its `[[plugin]]` entry in
-`mesh-llm`'s config and restart the node:
-
-```toml
-[[plugin]]
-name = "capsule-emit-mesh"
-enabled = false
-```
-
-The release workflow builds macOS/Apple Silicon (`aarch64-apple-darwin`) and
-Linux (`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`) assets; see
-[`.github/workflows/release.yml`](.github/workflows/release.yml) for the build
-matrix. The Python sidecar path below (**Path 2**) has no native binary and
-stays a `pip install` regardless of platform.
+What the plugin sends off the machine, where it keeps its ledger, how to turn
+it off and which platforms it supports are documented there, not here. The
+sections below describe the research code in this repository.
 
 Two integration paths ship here (see below): a **native Rust
 `admission-policy-plugin` + `capsule-producer`** on the serving path (primary —

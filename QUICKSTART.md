@@ -1,7 +1,7 @@
 # QUICKSTART — you have Mesh-LLM, now what?
 
-> **Research record and test harness, not run before releases. The Mesh-LLM
-> plugin lives at https://github.com/Mesh-LLM/capsules-plugin** — to install the plugin
+> **Research record and test harness, not part of the plugin's release steps.
+> The Mesh-LLM plugin lives at https://github.com/Mesh-LLM/capsules-plugin** — to install the plugin
 > on a node, follow its
 > [INSTALL.md](https://github.com/Mesh-LLM/capsules-plugin/blob/main/INSTALL.md).
 > The walkthrough below exercises this repository's research code and test harness.
@@ -123,9 +123,7 @@ for this base path. This is also the only path with the `self_measured` /
 (see [docs/REDTEAM-RUNG3.md](docs/REDTEAM-RUNG3.md)) — not available on the sidecar path, which
 is why `capsule-coordinator-verify`'s `runtime` grade above stays at "self-attested" today.
 
-**Cargo pin note:** `plugins/admission-policy/Cargo.toml` pins `mesh-llm-plugin = "0.75"`.
-Upstream's workspace is ahead of that on `main` (pre-release, unpublished), but the published
-crate on crates.io is still `0.75.0` — there is nothing newer to move to yet.
+**Cargo pin note:** `plugins/admission-policy/Cargo.toml` pins `mesh-llm-plugin = "0.76"`.
 
 ## 3. Ask a peer node for evidence, over the wire
 
