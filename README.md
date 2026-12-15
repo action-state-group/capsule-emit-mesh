@@ -44,15 +44,14 @@ model (step 1) alongside it.
 The Mesh-LLM plugin is released from
 [Mesh-LLM/capsules-plugin](https://github.com/Mesh-LLM/capsules-plugin);
 follow its [INSTALL.md](https://github.com/Mesh-LLM/capsules-plugin/blob/main/INSTALL.md)
-to download a release package for your platform, check it, and install it with
-`mesh-llm plugins install --archive`.
+for the install steps.
 
 What the plugin sends off the machine, where it keeps its ledger, how to turn
 it off and which platforms it supports are documented there, not here. The
 sections below describe the research code in this repository.
 
 Two integration paths ship here (see below): a **native Rust
-`admission-policy-plugin` + `capsule-producer`** on the serving path (primary —
+`admission-policy-plugin` + `capsule-producer`** on the serving path (primary research path —
 it seals the host's own `openai.exchange.v1` lifecycle event), and a **Python
 `capsule_sidecar.py` reverse-proxy** (a zero-core-change observer, still valid as
 an alternative). Published as `action-state-group/capsule-emit-mesh`. Everything
@@ -183,7 +182,10 @@ The receipt #1233 asks for is a digest-committed record of *what the node
 served*. There are two honest ways to observe a served exchange, and both ship
 here. They see different things, and that difference is the whole design choice.
 
-### Path 1 (primary) — native Rust `admission-policy-plugin` + `capsule-producer`
+### Path 1 (primary research path) — native Rust `admission-policy-plugin` + `capsule-producer`
+
+This is the research version of the plugin; the plugin to install is at
+[Mesh-LLM/capsules-plugin](https://github.com/Mesh-LLM/capsules-plugin).
 
 A real `mesh-llm-plugin` plugin on the serving path. It seals the host's own
 `openai.exchange.v1` lifecycle event and rides the #1437 lifecycle hooks, which
@@ -996,7 +998,7 @@ docs/SUPPORTED-PORT-RERUN.md    the supported-port re-run findings (vs. the debu
 docs/ACCOUNTABILITY-PANES.md    the Accountability tab's three panes: promise line, source labels, per-cell wiring status
 docs/TWIN-REFEREE-SELECTION.md  independence-first select_twin/select_referee: the algorithm, config, and what it does not prove
 
-# Path 1 — native Rust plugin (primary)
+# Path 1 — native Rust plugin (primary research path)
 plugins/admission-policy/       mesh-llm-plugin: Envelope-wire admission + lifecycle-hook capsule emission
 plugins/admission-policy/src/checkpoint_cadence.rs   in-process checkpoint cadence, on by default (local only), see docs/CHECKPOINT-BY-DEFAULT.md
 plugins/capsule-producer/       Mesh-specific capsule members (x-mesh-poc-v1) + runtime/TEE attestation, on capsule-emit (crates.io)
