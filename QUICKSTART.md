@@ -1,8 +1,8 @@
 # QUICKSTART — you have Mesh-LLM, now what?
 
-> **Research record and test harness, not part of the plugin's release steps.
-> The Mesh-LLM plugin lives at https://github.com/Mesh-LLM/capsules-plugin** — to install the plugin
-> on a node, follow its
+> **This is a research record and test harness. The Mesh-LLM plugin is
+> developed and released at https://github.com/Mesh-LLM/capsules-plugin.**
+> To install the plugin on a node, follow its
 > [INSTALL.md](https://github.com/Mesh-LLM/capsules-plugin/blob/main/INSTALL.md).
 > The walkthrough below exercises this repository's research code and test harness.
 
@@ -111,6 +111,9 @@ identity binding, advertised-vs-served reconciliation, and witness checkpointing
 — see `capsule-sidecar --help` and [docs/TRUST-MODEL.md](docs/TRUST-MODEL.md).
 
 ### native-plugin
+
+This is the research version of the plugin; the plugin to install is at
+[Mesh-LLM/capsules-plugin](https://github.com/Mesh-LLM/capsules-plugin).
 
 Runs against upstream Mesh-LLM directly — #1437's plugin lifecycle hooks
 (`crates/mesh-llm-host-runtime/src/plugin/openai_exchange.rs`, the

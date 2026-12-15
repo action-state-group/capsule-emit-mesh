@@ -1,12 +1,12 @@
 # capsule-emit-mesh
 
-> **Research record and test harness, not part of the plugin's release steps. The
-> Mesh-LLM plugin lives at https://github.com/Mesh-LLM/capsules-plugin**
+> **This is a research record and test harness. The Mesh-LLM plugin is
+> developed and released at https://github.com/Mesh-LLM/capsules-plugin.**
 >
-> New plugin work, issues and releases go there. This repository keeps the
-> research record and the test harness for reference. The S08 liar demo
-> scripts that used to run from here moved to the Devcon 8 workshop materials (`devcon8/s08-liar/`), which are not in this
-> repository.
+> This repository is kept for reference. Its documents describe the research
+> code as it was when they were written, so what they say about Mesh-LLM or the
+> plugin may be out of date. The S08 liar demo scripts are in
+> [devcon-workshop](https://github.com/action-state-group/devcon-workshop/tree/main/demos/s08-liar).
 
 > **Running Mesh-LLM and want the plugin?** Follow the plugin's
 > [INSTALL.md](https://github.com/Mesh-LLM/capsules-plugin/blob/main/INSTALL.md).
@@ -167,9 +167,10 @@ evidence; policy decides; nobody is the authority for the computation. Likewise 
 **record *shape* built and adversarially verified in this layer**, not yet wired
 to a real Mesh-LLM split. Mesh-LLM emits **no per-stage lifecycle events** — the
 plugin seals **one whole-exchange capsule, single-node** — and the real split
-path currently **crashes on the tail stage** (worker SIGSEGV in
-`graph_reserve`/`build_lora_mm`), filed as
-[Mesh-LLM/mesh-llm#1547](https://github.com/Mesh-LLM/mesh-llm/issues/1547). So:
+path crashed on the tail stage when this was written (worker SIGSEGV in
+`graph_reserve`/`build_lora_mm`), reported as
+[Mesh-LLM/mesh-llm#1547](https://github.com/Mesh-LLM/mesh-llm/issues/1547) and
+since fixed. So:
 per-stage attestation is real **as a shape + verifier**; wiring it needs
 per-stage lifecycle events — a small unlock, not a rewrite. Do **not** read this
 as "we have per-stage sealed records from real splits." We do not.
